@@ -3,6 +3,9 @@ package com.example.libreria.controller;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +20,7 @@ import com.example.libreria.model.Perfil;
 import com.example.libreria.repository.AutorRepository;
 import com.example.libreria.repository.CategoriaRepository;
 import com.example.libreria.repository.LibroRepository;
+import com.example.libreria.service.ReportePdfService;
 
 @Controller
 public class LibreriaController {
@@ -24,14 +28,17 @@ public class LibreriaController {
     private final AutorRepository autorRepository;
     private final CategoriaRepository categoriaRepository;
     private final LibroRepository libroRepository;
+    private final ReportePdfService reportePdfService;
 
     public LibreriaController(
             AutorRepository autorRepository,
             CategoriaRepository categoriaRepository,
-            LibroRepository libroRepository) {
+            LibroRepository libroRepository,
+            ReportePdfService reportePdfService) {
         this.autorRepository = autorRepository;
         this.categoriaRepository = categoriaRepository;
         this.libroRepository = libroRepository;
+        this.reportePdfService = reportePdfService;
     }
 
     private void cargarCatalogos(Model model) {
@@ -126,7 +133,12 @@ public class LibreriaController {
 
     @GetMapping("/categorias/eliminar/{id}")
     public String eliminarCategoria(@PathVariable Long id) {
-        categoriaRepository.deleteById(id);
+        Categoria categoria = categoriaRepository.findById(id).orElseThrow();
+        for (Libro libro : categoria.getLibros()) {
+            libro.getCategorias().remove(categoria);
+            libroRepository.save(libro);
+        }
+        categoriaRepository.delete(categoria);
         return "redirect:/";
     }
 
@@ -187,5 +199,16 @@ public class LibreriaController {
     public String eliminarLibro(@PathVariable Long id) {
         libroRepository.deleteById(id);
         return "redirect:/";
+    }
+
+    @GetMapping("/reportes/libros.pdf")
+    public ResponseEntity<byte[]> descargarReportePdf() {
+        List<Libro> libros = libroRepository.listarLibrosConAutorYCategorias();
+        byte[] pdf = reportePdfService.generarReporteLibros(libros);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=reporte-libros.pdf")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
     }
 }
