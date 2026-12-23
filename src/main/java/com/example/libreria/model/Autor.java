@@ -62,4 +62,9 @@ public class Autor {
     public void setLibros(List<Libro> libros) {
         this.libros = libros;
     }
+    
+    public void agregarLibro(Libro libro) {
+    libros.add(libro);
+    libro.setAutor(this);
+}
 }
